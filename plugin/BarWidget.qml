@@ -192,6 +192,18 @@ BarWidget {
     Words { id: word; anchors.centerIn: parent; width: Math.min(implicitWidth, key.parent ? key.parent.width - Style.space(12) : implicitWidth); horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; wrapMode: Text.NoWrap; text: key.text; font.bold: key.selected; color: key.selected ? Commons.Color.popups.background : Commons.Color.popups.text }
     MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: key.clicked() }
   }
+  // A small word to press, for the actions of one row
+  component Tap: Words {
+    id: tap
+    signal clicked()
+    width: implicitWidth
+    wrapMode: Text.NoWrap
+    color: tapArea.containsMouse ? Commons.Color.accent : Commons.Color.popups.text
+    opacity: tapArea.containsMouse ? 1 : 0.6
+    Accessible.role: Accessible.Button
+    Accessible.name: text
+    MouseArea { id: tapArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tap.clicked() }
+  }
   component Press: Key { width: parent ? parent.width : implicitWidth }
 
   // KeyboardPanel, not PopupCard: only this one receives keys, and Reply needs typing.
@@ -219,6 +231,13 @@ BarWidget {
         e.accepted = true
       }
 
+    // On a small screen the popup can be longer than the space for it. Then it scrolls.
+    Flickable {
+    anchors.fill: parent
+    contentHeight: column.implicitHeight
+    interactive: contentHeight > height + 1
+    boundsBehavior: Flickable.StopAtBounds
+    clip: true
     Column {
       id: column
       width: parent.width
@@ -502,13 +521,18 @@ BarWidget {
             required property var modelData
             width: parent.width
             spacing: Style.space(4)
-            Words { text: note.modelData.title ? note.modelData.title + " (" + note.modelData.app + ")" : note.modelData.app; font.bold: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
-            Words { visible: text !== ""; text: String(note.modelData.text); maximumLineCount: 2; elide: Text.ElideRight }
             Row {
-              spacing: Style.space(8)
-              Key { visible: note.modelData.reply === true; text: strings.t("reply"); onClicked: root.startReply(note.modelData.id) }
-              Key { text: strings.t("dismiss"); onClicked: root.send("dismiss", note.modelData.id) }
+              width: parent.width
+              spacing: Style.space(12)
+              Words { width: parent.width - acts.width - parent.spacing; text: note.modelData.title ? note.modelData.title + " (" + note.modelData.app + ")" : note.modelData.app; font.bold: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+              Row {
+                id: acts
+                spacing: Style.space(12)
+                Tap { visible: note.modelData.reply === true; text: strings.t("reply"); onClicked: root.startReply(note.modelData.id) }
+                Tap { text: strings.t("dismiss"); onClicked: root.send("dismiss", note.modelData.id) }
+              }
             }
+            Words { visible: text !== ""; text: String(note.modelData.text); maximumLineCount: 2; elide: Text.ElideRight }
           }
         }
         Row {
@@ -543,6 +567,7 @@ BarWidget {
           MouseArea { id: forget; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { if (root.removing) { root.removing = false; root.send("unpair") } else root.removing = true } }
         }
       }
+    }
     }
     // Files can be dropped anywhere on the open popup.
     DropArea { anchors.fill: parent; enabled: root.has("send"); keys: ["text/uri-list"]; onEntered: root.cursor = "send"; onDropped: function(d) { root.sendFiles(d.urls); d.accept(Qt.CopyAction) } }
