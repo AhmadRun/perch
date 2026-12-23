@@ -1,0 +1,12 @@
+target/
+build/
+dist/
+.gradle/
+.kotlin/
+local.properties
+*.jks
+*.keystore
+*.apk
+# Private working notes and the test app
+/docs/
+/lab/

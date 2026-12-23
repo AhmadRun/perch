@@ -1,0 +1,6 @@
+<!-- The Omarchy spiral in the shape of a phone. A cousin of Flea's mark. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="24" android:translateY="24" android:scaleX="2.500" android:scaleY="2.500">
+        <path android:pathData="M19,23 H5 V1 H19 V19 H9 V5 H15 V15 H13" android:strokeColor="#9ece6a" android:strokeWidth="2" android:strokeLineCap="square" android:strokeLineJoin="miter"/>
+    </group>
+</vector>

@@ -1,0 +1,17 @@
+{
+  "api": 1,
+  "id": "io.github.ahmadrun.temp-mail",
+  "name": "Temp Mail",
+  "run": ["qjs", "--std", "phone.js"],
+  "watch": ["~/.local/state/omarchy/settings/temp-mail.json"],
+  "outside": {
+    "status": ["bin/temp-mail", "status"],
+    "messages": ["bin/temp-mail", "messages"]
+  },
+  "actions": {
+    "new": ["bin/temp-mail", "new", "{value}"],
+    "extend": ["bin/temp-mail", "extend", "10"],
+    "delete": ["bin/temp-mail", "delete"],
+    "read": ["bin/temp-mail", "read", "{value}"]
+  }
+}

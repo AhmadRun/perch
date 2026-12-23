@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.ahmadrun.perch",
+  "name": "Perch",
+  "version": "1.2.1",
+  "author": "Ahmad Elyan",
+  "license": "MIT",
+  "description": "Your Android phone in the bar: files, clipboard, notifications, calls, messages and the phone screen",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "plugin/BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Perch",
+    "description": "Your Android phone in the bar",
+    "category": "Tools",
+    "aliases": [
+      "phone",
+      "android",
+      "perch"
+    ],
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

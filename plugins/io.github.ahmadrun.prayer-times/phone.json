@@ -1,0 +1,8 @@
+{
+  "api": 1,
+  "id": "io.github.ahmadrun.prayer-times",
+  "name": "Prayer Times",
+  "run": ["qjs", "--std", "phone.js"],
+  "sounds": ["azanSound", "fajrAzanSound"],
+  "read": ["~/.local/state/omarchy/settings/prayer-times.json", "~/.local/state/omarchy/settings/weather.json"]
+}
