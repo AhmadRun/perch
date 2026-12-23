@@ -2,6 +2,11 @@
 
 Your Android phone and your [Omarchy](https://omarchy.org) laptop, working together. In English and Arabic.
 
+<p>
+  <img src="pictures/popup.png" width="300" alt="The popup in the Omarchy bar: phone battery, a grid of features and phone notifications">
+  <img src="pictures/home.png" width="225" alt="The home page of the app: fastfetch of the laptop and the features as folders">
+</p>
+
 - Send files both ways. The other side always asks before it saves.
 - Shared clipboard, and open links on the other device
 - Phone notifications on the laptop, with reply
@@ -12,6 +17,14 @@ Your Android phone and your [Omarchy](https://omarchy.org) laptop, working toget
 - See the fastfetch of your laptop on the phone
 
 The phone and the laptop talk directly, over Wi-Fi or Bluetooth, and the connection is encrypted. There is no account and no server.
+
+<p>
+  <img src="pictures/incoming.png" width="225" alt="The phone asks before it saves a file from the laptop">
+  <img src="pictures/remote.png" width="225" alt="The phone as a touchpad and keyboard for the laptop">
+  <img src="pictures/rules.png" width="225" alt="Simple rules, such as: when a call starts, show a notification">
+</p>
+
+The colors follow your Omarchy theme.
 
 ## Install
 
