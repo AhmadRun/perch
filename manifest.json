@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.ahmadrun.perch",
   "name": "Perch",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "author": "Ahmad Elyan",
   "license": "MIT",
   "description": "Your Android phone in the bar: files, clipboard, notifications, calls, messages and the phone screen",

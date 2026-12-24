@@ -103,7 +103,13 @@ async fn run(program: &str, args: &[&str]) -> String {
     tokio::process::Command::new(program).args(args).stderr(Stdio::null()).output().await.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()
 }
 pub async fn workspace(next: bool) { run("hyprctl", &["dispatch", if next { "hl.dsp.focus({ workspace = \"r+1\" })" } else { "hl.dsp.focus({ workspace = \"r-1\" })" }]).await; }
-pub async fn lock() { run("omarchy-system-lock", &[]).await; }
+pub async fn lock() {
+    match tokio::process::Command::new("omarchy-system-lock").stdin(Stdio::null()).output().await {
+        Ok(o) if !o.status.success() => eprintln!("lock: {}", String::from_utf8_lossy(&o.stderr).trim()),
+        Err(e) => eprintln!("lock: {e}"),
+        _ => {}
+    }
+}
 
 const SINK: &str = "@DEFAULT_AUDIO_SINK@";
 async fn volume() -> (f64, bool) {
@@ -111,17 +117,29 @@ async fn volume() -> (f64, bool) {
     (v.split_whitespace().nth(1).and_then(|n| n.parse().ok()).unwrap_or(0.0), v.contains("MUTED"))
 }
 
-/// The player that plays now, or else the first one.
-async fn player(c: &zbus::Connection) -> Option<(String, bool)> {
-    let answer = c.call_method(Some("org.freedesktop.DBus"), "/org/freedesktop/DBus", Some("org.freedesktop.DBus"), "ListNames", &()).await.ok()?;
-    let names: Vec<String> = answer.body().deserialize().ok()?;
-    let mut first = None;
+/// Which player the phone shows and controls: the one that started last, and after a pause still the same one.
+#[derive(Default)]
+pub struct Players { playing: Vec<String>, now: Option<String> }
+impl Players {
+    fn update(&mut self, all: &[(String, bool)]) -> Option<(String, bool)> {
+        let plays = |n: &String| all.iter().any(|(a, p)| a == n && *p);
+        self.playing.retain(plays);
+        for (n, p) in all { if *p && !self.playing.contains(n) { self.playing.push(n.clone()) } }
+        let here = self.now.take().filter(|n| all.iter().any(|(a, _)| a == n));
+        self.now = self.playing.last().cloned().or(here).or_else(|| all.first().map(|(n, _)| n.clone()));
+        self.now.clone().map(|n| { let p = plays(&n); (n, p) })
+    }
+    async fn find(&mut self, c: &zbus::Connection) -> Option<(String, bool)> { self.update(&players(c).await) }
+}
+async fn players(c: &zbus::Connection) -> Vec<(String, bool)> {
+    let Ok(answer) = c.call_method(Some("org.freedesktop.DBus"), "/org/freedesktop/DBus", Some("org.freedesktop.DBus"), "ListNames", &()).await else { return vec![] };
+    let names: Vec<String> = answer.body().deserialize().unwrap_or_default();
+    let mut all = vec![];
     for n in names.into_iter().filter(|n| n.starts_with("org.mpris.MediaPlayer2.")) {
         let playing = get(c, &n, "PlaybackStatus").await.and_then(|v| v.downcast_ref::<&str>().ok().map(|s| s == "Playing")).unwrap_or(false);
-        if playing { return Some((n, true)) }
-        first.get_or_insert((n, false));
+        all.push((n, playing));
     }
-    first
+    all
 }
 async fn get(c: &zbus::Connection, name: &str, what: &str) -> Option<zbus::OwnedVariant> {
     let args = ("org.mpris.MediaPlayer2.Player", what);
@@ -131,10 +149,10 @@ async fn get(c: &zbus::Connection, name: &str, what: &str) -> Option<zbus::Owned
     value
 }
 
-pub async fn now_playing(c: &zbus::Connection) -> Value {
+pub async fn now_playing(c: &zbus::Connection, who: &mut Players) -> Value {
     let (vol, muted) = volume().await;
     let (mut title, mut artist, mut playing) = (String::new(), String::new(), false);
-    if let Some((n, p)) = player(c).await {
+    if let Some((n, p)) = who.find(c).await {
         playing = p;
         if let Some(m) = get(c, &n, "Metadata").await && let Ok(m) = std::collections::HashMap::<String, zbus::OwnedVariant>::try_from(m) {
             let cut = |s: &str| s.chars().filter(|c| !c.is_control()).take(120).collect::<String>();
@@ -148,20 +166,18 @@ pub async fn now_playing(c: &zbus::Connection) -> Value {
 /// Stops every player that plays now. One that is already paused stays paused.
 pub async fn pause_all() {
     let Ok(c) = zbus::Connection::session().await else { return };
-    for _ in 0..5 {
-        let Some((n, true)) = player(&c).await else { return };
+    for (n, _) in players(&c).await.into_iter().filter(|p| p.1) {
         let _ = c.call_method(Some(n.as_str()), "/org/mpris/MediaPlayer2", Some("org.mpris.MediaPlayer2.Player"), "Pause", &()).await;
-        tokio::time::sleep(Duration::from_millis(300)).await;
     }
 }
 pub async fn mute(on: bool) { run("wpctl", &["set-mute", SINK, if on { "1" } else { "0" }]).await; }
 
-pub async fn media(c: &zbus::Connection, what: &str) {
+pub async fn media(c: &zbus::Connection, who: &mut Players, what: &str) {
     match what {
         "up" => { run("wpctl", &["set-volume", "-l", "1.0", SINK, "5%+"]).await; }
         "down" => { run("wpctl", &["set-volume", SINK, "5%-"]).await; }
         "mute" => { run("wpctl", &["set-mute", SINK, "toggle"]).await; }
-        "play" | "next" | "prev" => if let Some((n, _)) = player(c).await {
+        "play" | "next" | "prev" => if let Some((n, _)) = who.find(c).await {
             let m = match what { "play" => "PlayPause", "next" => "Next", _ => "Previous" };
             let _ = c.call_method(Some(n.as_str()), "/org/mpris/MediaPlayer2", Some("org.mpris.MediaPlayer2.Player"), m, &()).await;
         },
@@ -191,6 +207,26 @@ pub async fn ring() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Needs a real desktop: cargo test desktop -- --ignored --nocapture
+    #[tokio::test]
+    #[ignore]
+    async fn the_desktop_answers() {
+        let mouse = pointer().expect("mouse");
+        for x in [7.0, -7.0] { mouse.send(Move::By(x, 0.0)).unwrap(); tokio::time::sleep(Duration::from_millis(150)).await; println!("cursor {}", run("hyprctl", &["cursorpos"]).await.trim()); }
+        Typist::new().expect("keyboard");
+        let bus = zbus::Connection::session().await.unwrap();
+        println!("{}", now_playing(&bus, &mut Players::default()).await);
+    }
+    #[test]
+    fn the_newest_player_wins() {
+        let l = |a: &[(&str, bool)]| a.iter().map(|(n, p)| (n.to_string(), *p)).collect::<Vec<_>>();
+        let mut w = Players::default();
+        assert_eq!(w.update(&l(&[("song", true), ("video", false)])), Some(("song".into(), true)));
+        assert_eq!(w.update(&l(&[("song", true), ("video", true)])), Some(("video".into(), true)));
+        assert_eq!(w.update(&l(&[("song", false), ("video", false)])), Some(("video".into(), false)));
+        assert_eq!(w.update(&l(&[("song", false)])), Some(("song".into(), false)));
+        assert_eq!(w.update(&[]), None);
+    }
     #[test]
     fn only_known_buttons_and_keys() {
         assert_eq!(read_move(&json!({ "t": "b", "b": "left", "s": "click" })).len(), 2);

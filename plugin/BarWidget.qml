@@ -14,7 +14,7 @@ BarWidget {
   readonly property string program: Quickshell.env("HOME") + "/.local/bin/perch"
   property bool live: true            // false while looking at the plugin with test data
   property bool service: false
-  readonly property string version: "1.2.1"
+  readonly property string version: "1.2.2"
   property bool missing: false        // the laptop program is not installed yet
   readonly property bool outdated: service && json !== "" && phone.version !== version
   function setup() {

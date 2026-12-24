@@ -9,7 +9,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.plugin.compose
 android {
     namespace = "io.github.ahmadrun.perch"
     compileSdk = 36
-    defaultConfig { applicationId = "io.github.ahmadrun.perch"; minSdk = 31; targetSdk = 36; versionCode = 10201; versionName = "1.2.1" }
+    defaultConfig { applicationId = "io.github.ahmadrun.perch"; minSdk = 31; targetSdk = 36; versionCode = 10202; versionName = "1.2.2" }
     if (!signing.isEmpty) signingConfigs.create("release") {
         storeFile = file(signing.getProperty("file")); storePassword = signing.getProperty("password")
         keyAlias = signing.getProperty("alias"); keyPassword = signing.getProperty("password")

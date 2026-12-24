@@ -1,6 +1,9 @@
 [Unit]
 Description=Perch phone link
-After=network.target
+# The clipboard, mouse, lock and phone screen need the desktop, so start after it and stop with it.
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
 
 [Service]
 ExecStart=%h/.local/bin/perch daemon
@@ -10,4 +13,4 @@ NoNewPrivileges=yes
 ProtectSystem=full
 
 [Install]
-WantedBy=default.target
+WantedBy=graphical-session.target

@@ -252,6 +252,7 @@ impl Link {
                 let (head, body) = match e.as_str() {
                     "off" => ("Turn on Wireless debugging", "On the phone: Developer options, Wireless debugging"),
                     "pair" => ("Pair this laptop for debugging", "On the phone: Wireless debugging, Pair device with pairing code"),
+                    "scrcpy stopped" => ("The phone screen did not open", "The phone is fine, but the window closed at once on this laptop. Try again"),
                     _ => ("The phone screen did not open", "Check Wireless debugging on the phone and try again"),
                 };
                 notify(&["-u", "critical", "-t", "10000", head, body]);
@@ -315,23 +316,25 @@ impl Link {
     }
 
     fn remote_on(&self) {
-        let mouse = match crate::remote::pointer() { Ok(m) => m, Err(e) => { eprintln!("remote: {e}"); return } };
+        // The media page must work even when the mouse or keyboard does not.
+        let mouse = crate::remote::pointer().inspect_err(|e| eprintln!("mouse: {e}")).ok();
         let (keys, mut next) = mpsc::channel::<Value>(200);
         let me = self.clone();
         // One queue, so letters never change places.
         let work = tokio::spawn(async move {
             let Ok(bus) = zbus::Connection::session().await else { return };
-            let typist = match crate::remote::Typist::new() { Ok(t) => t, Err(e) => { eprintln!("keyboard: {e}"); return } };
+            let typist = crate::remote::Typist::new().map_err(|e| eprintln!("keyboard: {e}")).ok();
+            let mut who = crate::remote::Players::default();
             let (mut last, mut tick) = (Value::Null, interval(Duration::from_secs(2)));
             loop {
                 tokio::select! {
                     v = next.recv() => match v {
-                        Some(v) if v["t"] == "media" => { crate::remote::media(&bus, v["do"].as_str().unwrap_or("")).await; sleep(Duration::from_millis(150)).await; tick.reset_immediately() }
+                        Some(v) if v["t"] == "media" => { crate::remote::media(&bus, &mut who, v["do"].as_str().unwrap_or("")).await; sleep(Duration::from_millis(150)).await; tick.reset_immediately() }
                         Some(v) if v["t"] == "ws" => crate::remote::workspace(v["next"] == true).await,
-                        Some(v) => if let Err(e) = typist.keys(&v).await { eprintln!("remote: {e}") },
+                        Some(v) => if let Some(t) = &typist && let Err(e) = t.keys(&v).await { eprintln!("remote: {e}") },
                         None => return,
                     },
-                    _ = tick.tick() => { let n = crate::remote::now_playing(&bus).await; if n != last { let _ = me.send(n.clone()); last = n } }
+                    _ = tick.tick() => { let n = crate::remote::now_playing(&bus, &mut who).await; if n != last && me.send(n.clone()).is_ok() { last = n } }
                 }
             }
         });
@@ -590,7 +593,7 @@ impl Link {
             Some("sms-list") => self.change(|s| s.sms = Some(notes::cut(&v["list"], 30))),
             Some("sms-thread") => self.change(|s| s.sms_open = Some(json!({ "id": v["id"].as_u64(), "name": notes::cut(&v["name"], 1), "reply": v["reply"] == true, "list": notes::cut(&v["list"], 40) }))),
             Some("sms-sent") => self.change(|s| s.sms_sent = Some(v["ok"] == true)),
-            Some("m" | "s" | "b") => if let Some(r) = &*self.remote.lock().unwrap() { for m in crate::remote::read_move(v) { let _ = r.mouse.send(m); } },
+            Some("m" | "s" | "b") => if let Some(r) = &*self.remote.lock().unwrap() && let Some(mouse) = &r.mouse { for m in crate::remote::read_move(v) { let _ = mouse.send(m); } },
             Some("key" | "type" | "media" | "ws") => if let Some(r) = &*self.remote.lock().unwrap() { let _ = r.keys.try_send(v.clone()); },
             Some("rules") => {
                 let new = crate::rules::read(&v["list"]);
@@ -860,7 +863,7 @@ impl Drop for Direct {
     fn drop(&mut self) { *self.link.group.lock().unwrap() = None; let _ = self.link.send(json!({ "t": "direct", "on": false })); }
 }
 /// Dropping this lets go of the mouse buttons and stops the keyboard queue.
-struct Remote { mouse: std::sync::mpsc::Sender<crate::remote::Move>, keys: mpsc::Sender<Value>, _work: Stop }
+struct Remote { mouse: Option<std::sync::mpsc::Sender<crate::remote::Move>>, keys: mpsc::Sender<Value>, _work: Stop }
 struct Stop(tokio::task::AbortHandle);
 impl Drop for Stop { fn drop(&mut self) { self.0.abort() } }
 
@@ -891,7 +894,7 @@ async fn set_clipboard(text: &str) -> Result<(), AnyError> {
     let mut i = c.stdin.take().ok_or("no input")?;
     tokio::io::AsyncWriteExt::write_all(&mut i, text.as_bytes()).await?;
     drop(i);
-    c.wait().await?;
+    if !c.wait().await?.success() { return Err("wl-copy could not reach the desktop".into()) }
     Ok(())
 }
 /// Runs `wl-paste --watch` for as long as the service lives.

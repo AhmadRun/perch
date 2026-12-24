@@ -49,7 +49,8 @@ for d in plugins/*/; do
   for f in phone.json phone.js; do install -Dm644 "$d$f" "$data/plugins/$(basename "$d")/$f"; done
 done
 systemctl --user daemon-reload
-systemctl --user enable --quiet perch
+# "reenable" also moves the start link of older versions.
+systemctl --user reenable --quiet perch
 systemctl --user restart perch
 echo "Perch $version is ready. Click the phone icon in the bar to pair your phone."
 
