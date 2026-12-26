@@ -1,0 +1,14 @@
+Perch connects your Android phone and your Omarchy laptop directly over Wi-Fi or Bluetooth, with an encrypted connection. There is no account and no server.
+
+- Send files both ways. The other side always asks before it saves.
+- Shared clipboard, and open links on the other device.
+- Phone notifications on the laptop, with reply.
+- Answer calls, and read and send SMS, on the laptop.
+- See and use the phone screen on the laptop.
+- Use the phone as a touchpad, keyboard and media remote.
+- Control your Omarchy plugins from the phone, and make simple rules.
+- See the fastfetch of your laptop on the phone.
+
+The colors follow your Omarchy theme. The app is available in English and Arabic.
+
+Requires Android 12 or newer. The phone screen feature needs scrcpy and Wireless debugging.
