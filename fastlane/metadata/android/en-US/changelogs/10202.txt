@@ -1,0 +1,6 @@
+Fixed:
+- After a laptop restart, the clipboard, mouse and keyboard, lock, media and phone screen did not work. Perch now starts after the desktop.
+- Media follows the player that started last.
+
+Update the laptop: omarchy plugin update io.github.ahmadrun.perch, then click the phone icon and Update now.
+Phone: the app has no changes except the version number, so updating it is optional.
